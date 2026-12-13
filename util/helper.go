@@ -10,6 +10,27 @@ import (
 	"strings"
 )
 
+// NotMyError are errors that can be deliberately triggered by client
+type NotMyError struct {
+	error
+	excuse string
+}
+
+func (c *NotMyError) Unwrap() error {
+	return c.error
+}
+
+func (c *NotMyError) MsgSuffix() string {
+	if c == nil {
+		return ""
+	}
+	return " (" + c.excuse + ")"
+}
+
+func ShiftBlame(e error, excuse string) *NotMyError {
+	return &NotMyError{e, excuse}
+}
+
 type Void struct{}
 
 var VoidVal = Void{}

@@ -50,6 +50,7 @@ func Init() {
 	t := config.Turnstile()
 	content := htmlTpl
 	if t.ChallengePage != "" {
+		// file checked during config init
 		content, _ = os.ReadFile(t.ChallengePage)
 	}
 	content = bytes.Replace(htmlTpl,
@@ -129,12 +130,13 @@ func CheckCookie(w http.ResponseWriter, r *http.Request) (
 	if err != nil {
 		return false, nil
 	}
-	ip, _, _ := net.SplitHostPort(util.GetRealIP(r,
-		config.Server().RealIPHeader))
+	ip, _, _ := net.SplitHostPort(util.GetRealIP(
+		r, config.Server().RealIPHeader))
 	err = verify(token.Value, ip, r.Context())
 	if err != nil {
-		return false, fmt.Errorf(
-			"check turnstile token: %w", err)
+		return false, util.ShiftBlame(
+			fmt.Errorf("check turnstile token: %w", err),
+			"token validation failed")
 	}
 	// verification success:
 	// clear token, issue session cookie

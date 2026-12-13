@@ -116,8 +116,7 @@ func (c *counter) realtime() uint32 {
 		return uint32(ema)
 	}
 	// apply Continuous Time-Weighted Decay:
-	// realtime soomthing factor is
-	// proportional to the constant one
+	// realtime soomthing factor is proportional to the constant one
 	factor := 1 - math.Pow(1-smoothing, r)
 	// cnt / r = full period estimation
 	return uint32(float64(cnt)/r*factor + ema*(1-factor))

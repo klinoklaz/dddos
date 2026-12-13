@@ -35,6 +35,7 @@ func (t *turnstile) Enabled() bool {
 
 type log struct {
 	Level    string `json:"level" yaml:"level"`
+	Sampling bool   `json:"sampling" yaml:"sampling"`
 	UseJSON  bool   `json:"use_json" yaml:"use_json"`
 	Location string `json:"location" yaml:"location"`
 }

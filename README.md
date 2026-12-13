@@ -27,7 +27,7 @@ Use a config file:
 # but may also get you some unusable options because they're under developing
 wget https://github.com/klinoklaz/dddos/blob/main/config.yaml
 # Or generate a default one (outputs only valid options in your version):
-# dddos -g yaml > config.yaml
+# dddos -g yaml -t http://localhost:8080 > config.yaml
 vim config.yaml
 dddos -f config.yaml
 ```

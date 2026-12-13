@@ -80,7 +80,8 @@ func listenUDS(srv *http.Server, sock string) error {
 	return srv.Serve(l)
 }
 
-var invalidHost = errors.New("invalid request host")
+var invalidHost = util.ShiftBlame(
+	errors.New("invalid request host"), "invalid host")
 
 func handle(w http.ResponseWriter, r *http.Request) {
 	rules := config.Rules()
@@ -103,25 +104,32 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		err = handleCached(w, r)
 	}
 
-	if err != nil &&
-		!errors.Is(err, syscall.EPIPE) &&
-		!errors.Is(err, syscall.ECONNRESET) {
-		// unwrap joined errors
-		var ze zap.Field
-		if u, ok := err.(interface {
-			Unwrap() []error
-		}); ok {
-			ze = zap.Errors("error", u.Unwrap())
-		} else {
-			ze = zap.Error(err)
-		}
-		logger.Get().Error("http request", ze,
-			zap.String("method", r.Method),
-			zap.String("host", r.Host),
-			zap.String("uri", r.RequestURI),
-			zap.String("client",
-				util.GetRealIP(r, config.Server().RealIPHeader)))
+	if err == nil ||
+		errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, syscall.ECONNRESET) {
+		return
 	}
+	// unwrap joined errors
+	var ze zap.Field
+	if u, ok := err.(interface {
+		Unwrap() []error
+	}); ok {
+		ze = zap.Errors("error", u.Unwrap())
+	} else {
+		ze = zap.Error(err)
+	}
+	// these errors can be triggered in high frequency,
+	// sample them to reduce possibility of a DoS
+	var ne *util.NotMyError
+	logger.Choose(errors.As(err, &ne)).Error(
+		// sample by error type
+		"http request"+ne.MsgSuffix(),
+		ze,
+		zap.String("method", r.Method),
+		zap.String("host", r.Host),
+		zap.String("uri", r.RequestURI),
+		zap.String("client",
+			util.GetRealIP(r, config.Server().RealIPHeader)))
 }
 
 // directRP bypasses the caching layer
@@ -318,8 +326,8 @@ func (cw *cacheWriter) Write(data []byte) (int, error) {
 	if !cw.tooBig && config.Cache().MaxBody.Lt(cw.buf.Len()) {
 		cw.tooBig = true
 	}
-	// suppress the orginal error to ensure response body
-	// can be fully copied into cache during multiple Write() calls
+	// suppress the orginal error to ensure response body can
+	// be fully copied into cache during multiple Write() calls
 	if cw.err == nil {
 		// http package detects HEAD requests for us, so this is ok
 		_, cw.err = cw.w.Write(data)

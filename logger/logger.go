@@ -11,14 +11,25 @@ import (
 	"github.com/klinoklaz/dddos/util"
 )
 
-var l atomic.Pointer[zap.Logger]
+var (
+	lDefault atomic.Pointer[zap.Logger]
+	lSampled atomic.Pointer[zap.Logger]
+)
 
 // Get returns the global instance of zap.Logger. Don't hold its
 // reference in local variables since it can be replaced by a
 // new instance at any moment, or you'd better call Sync() on the
 // reference manually
 func Get() *zap.Logger {
-	return l.Load()
+	return lDefault.Load()
+}
+
+func Choose(sampled bool) *zap.Logger {
+	if sampled {
+		return lSampled.Load()
+	} else {
+		return lDefault.Load()
+	}
 }
 
 func Init() {
@@ -39,20 +50,33 @@ func Init() {
 		zc.EncoderConfig = zap.NewDevelopmentEncoderConfig()
 	}
 	zc.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
-	// NOTE: errors can happen during hot reload
+	// errors can happen during hot reload,
+	// avoid updating if any error happens
 	err := zc.Level.UnmarshalText([]byte(lc.Level))
-	var zl *zap.Logger
+	var ld, ls *zap.Logger
 	if err == nil {
-		zl, err = zc.Build()
+		ld, err = zc.Build()
+	}
+	if !lc.Sampling {
+		ls = ld
+	} else if err == nil {
+		// 1 entry per sec
+		zc.Sampling = &zap.SamplingConfig{
+			Initial:    1,
+			Thereafter: 0,
+		}
+		ls, err = zc.Build()
 	}
 	if err == nil {
-		l.Store(zl)
+		lDefault.Store(ld)
+		lSampled.Store(ls)
 	} else {
-		if zl = Get(); zl == nil {
-			zl = zap.Must(zap.NewDevelopment())
-			l.Store(zl)
+		if ld = Get(); ld == nil {
+			ld = zap.Must(zap.NewDevelopment())
+			lDefault.Store(ld)
+			lSampled.Store(ld)
 		}
-		zl.Error("logger initialization failed", zap.Error(err))
+		ld.Error("logger initialization failed", zap.Error(err))
 	}
 }
 

@@ -32,6 +32,10 @@ server:
 log:
   # Log level, e.g. debug, info, warn, error, panic, fatal
   level: info
+  # Deduplicate potentially high frequency errors. Will log
+  # 1 entry per second per error type no matter how many
+  # times the same error is repeated
+  sampling: false
   # Format log entries as JSON
   use_json: false
   # Log output destination
@@ -40,8 +44,8 @@ rules:
   # Map of [request host => upstream target], request host
   # is the string in Host header of requests, and upstream
   # target should be an URL. Use this if you want to cache
-  # multiple different websites. This field is ignored if
-  # target is set
+  # multiple websites or your site has multiple hostnames.
+  # This field is ignored if target is set
   targets: {}
   # Set this if you don't need to cache multiple websites.
   # Target URLs don't support complex rewriting, i.e. path,
