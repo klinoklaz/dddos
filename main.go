@@ -32,13 +32,16 @@ func main() {
 		return
 	}
 	if configDump != "" {
+		var err error
 		if configFile != "" {
-			config.LoadFile(configFile)
+			_, err = config.LoadFile(configFile)
 		}
 		if target != "" {
-			config.LoadSimple(target)
+			_, err = config.LoadSimple(target)
 		}
-		err := config.Dump(os.Stdout, configDump == "json")
+		if err == nil {
+			err = config.Dump(os.Stdout, configDump == "json")
+		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
