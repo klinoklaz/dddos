@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -86,8 +87,14 @@ var invalidHost = util.ShiftBlame(
 func handle(w http.ResponseWriter, r *http.Request) {
 	rules := config.Rules()
 	var err error
+	// save target in context to ensure consistency and
+	// avoid race condition in hot reload
+	target := rules.GetTarget(r.Host)
+	r = r.WithContext(context.WithValue(
+		r.Context(), util.VoidVal, target))
+
 	// don't display challenge for non-get requests
-	if t := rules.GetTarget(r.Host); t == nil {
+	if target == nil {
 		w.WriteHeader(http.StatusBadRequest)
 		err = invalidHost
 	} else if r.Method != http.MethodGet &&
@@ -135,11 +142,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 // directRP bypasses the caching layer
 var directRP = httputil.ReverseProxy{
 	Director: func(r *http.Request) {
-		target := config.Rules().GetTarget(r.Host)
-		// this can happen in a reload transition
-		if target == nil {
-			panic(invalidHost)
-		}
+		target := r.Context().Value(util.VoidVal).(*url.URL)
 		r.URL.Host = target.Host
 		r.URL.Scheme = target.Scheme
 	},
@@ -175,10 +178,7 @@ var cachedRP = httputil.ReverseProxy{
 		if r.Method == http.MethodHead {
 			r.Method = http.MethodGet
 		}
-		target := config.Rules().GetTarget(r.Host)
-		if target == nil {
-			panic(invalidHost)
-		}
+		target := r.Context().Value(util.VoidVal).(*url.URL)
 		r.URL.Host = target.Host
 		r.URL.Scheme = target.Scheme
 	},
@@ -281,16 +281,21 @@ func keygen(r *http.Request) cache.Hash {
 	} else {
 		h.Write([]byte{0})
 	}
+	// avoid r.Host because it causes unnecessary cache misses
+	// when same backend has many hostnames
+	t := r.Context().Value(util.VoidVal).(*url.URL)
 	// append length to each string to ensure uniqueness
 	order := binary.NativeEndian
-	binary.Write(h, order, uint16(len(r.Host)))
-	h.WriteString(r.Host)
+	binary.Write(h, order,
+		uint16(len(t.Scheme)+len(t.Host)))
+	h.WriteString(t.Scheme)
+	h.WriteString(t.Host)
 	r.URL.RawQuery = r.URL.Query().Encode() // sort
 	r.URL.Fragment = ""
 	uri := r.URL.RequestURI()
 	binary.Write(h, order, uint16(len(uri)))
 	h.WriteString(uri)
-	// assume vary header values can't be arrays normally
+	// assume vary header values can't be arrays
 	for _, k := range rules.VaryHeaders {
 		v := r.Header.Get(k)
 		if v == "" {
