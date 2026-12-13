@@ -7,7 +7,7 @@ import (
 
 	"github.com/goccy/go-yaml"
 
-	"github.com/klinoklaz/greenhouse/util"
+	"github.com/klinoklaz/dddos/util"
 )
 
 type memory int

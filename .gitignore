@@ -1,7 +1,8 @@
 .vscode/
 .tmp/
 vendor/
-greenhouse
+dddos
+dddos.exe
 *.log
 dev*
 profile*

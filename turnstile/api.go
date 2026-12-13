@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/klinoklaz/greenhouse/config"
+	"github.com/klinoklaz/dddos/config"
 )
 
 const apiURL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"

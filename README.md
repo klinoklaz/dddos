@@ -1,44 +1,45 @@
-# Greenhouse
+# DeDDoS
 A lightweight cache proxy designed to withstand DDoS. Useful for blogs, wikis, small news sites and other low budget content websites.
 
-This program is intended to solve the limitations of cloudflare's DDoS protection, e.g., caching rules are hard to configure, can't selectively turn off under-attack mode (impacts SEO), and attack traffic sometimes leaks through anyway. This project should provide a simpler solution to heavy traffic for small websites and gives you more control.
+This program is intended to solve the limitations of cloudflare's DDoS protection, e.g., caching rules are hard to configure, can't selectively turn off under-attack mode (impacts SEO), and attack traffic sometimes leaks through anyway. DeDDoS should provide a simpler solution to heavy traffic for small websites and gives you more control.
 
 ## Features
 - **In-Memory Cache**: It doesn't require third-party dependencies like redis or memcached, unleashes the full speed of local memory accessing.
-- **LFU Eviction**: The eviction mechanism implements time-decayed access frequency counting using [exponential moving average](https://en.wikipedia.org/wiki/Exponential_smoothing) to ensure recent hot pages stay in cache, and a botnet hitting random URLs can't make much impact.
+- **LFU Eviction**: The eviction mechanism implements time-decayed access frequency counting using [exponential moving average](https://en.wikipedia.org/wiki/Exponential_smoothing) to ensure recent hot pages stay in cache, and a botnet hitting random URLs can't have much effect.
 - **Hot Reload**: Works well with systemd because the process will respond to the standard reload signal `SIGHUP` and perform a hot reload of config file.
 - **Multi-Host Routing**: You can configure it to cache multiple websites at once using a map of public URLs to internal URLs, see `rules.targets` option in [config.yaml](./config.yaml).
 - **Cloudflare Turnstile Integration**: [Turnstile challenges](https://developers.cloudflare.com/turnstile/) are displayed only if the visited page is not in cache, reduce the impact on SEO and UX. This is particularly useful against random scans from bots and blocks some injection tools as well, since these tools usually test injection using invalid URL queries.
 
-## Quick Start
+## Usage
 Installation (Go 1.26+):
 ```sh
-go install github.com/klinoklaz/greenhouse@latest
+go install github.com/klinoklaz/dddos@latest
 ```
 
 Run against a single upstream target:
 ```sh
-greenhouse -t http://localhost:8080
+dddos -t http://localhost:8080
 ```
 
 Use a config file:
 ```sh
-# This comes with detailed descriptions for every option
-wget https://github.com/klinoklaz/greenhouse/blob/main/config.yaml
-# Or generate a default one:
-# greenhouse -g yaml > config.yaml
+# This comes with detailed descriptions for every option,
+# but may also get you some unusable options because they're under developing
+wget https://github.com/klinoklaz/dddos/blob/main/config.yaml
+# Or generate a default one (outputs only valid options in your version):
+# dddos -g yaml > config.yaml
 vim config.yaml
-greenhouse -f config.yaml
+dddos -f config.yaml
 ```
 
 To keep it running after logging out from ssh:
 ```sh
-nohup greenhouse -f config.yaml &
+nohup dddos -f config.yaml &
 ```
 
 Reload configuration (hot reload):
 ```sh
-kill -HUP $(pgrep greenhouse)
+kill -HUP $(pgrep dddos)
 ```
 
 ## Example With Nginx
@@ -81,7 +82,7 @@ server {
         proxy_set_header Host $host;
         proxy_request_buffering off;
         proxy_redirect off;
-        # You can also make it listen on a unix socket for performance
+        # You can also make dddos listen on a unix socket for performance
         proxy_pass http://127.0.0.1:3456$request_uri;
     }
 }

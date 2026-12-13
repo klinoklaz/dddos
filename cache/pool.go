@@ -9,8 +9,8 @@ import (
 
 	"github.com/zeebo/xxh3"
 
-	"github.com/klinoklaz/greenhouse/config"
-	"github.com/klinoklaz/greenhouse/util"
+	"github.com/klinoklaz/dddos/config"
+	"github.com/klinoklaz/dddos/util"
 )
 
 // estimated total size in bytes, protected by dups.mu

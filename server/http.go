@@ -19,11 +19,11 @@ import (
 	"github.com/zeebo/xxh3"
 	"go.uber.org/zap"
 
-	"github.com/klinoklaz/greenhouse/cache"
-	"github.com/klinoklaz/greenhouse/config"
-	"github.com/klinoklaz/greenhouse/logger"
-	"github.com/klinoklaz/greenhouse/turnstile"
-	"github.com/klinoklaz/greenhouse/util"
+	"github.com/klinoklaz/dddos/cache"
+	"github.com/klinoklaz/dddos/config"
+	"github.com/klinoklaz/dddos/logger"
+	"github.com/klinoklaz/dddos/turnstile"
+	"github.com/klinoklaz/dddos/util"
 )
 
 func ListenHTTP(exit <-chan util.Void) {

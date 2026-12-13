@@ -11,7 +11,7 @@ import (
 
 	"github.com/zeebo/xxh3"
 
-	"github.com/klinoklaz/greenhouse/util"
+	"github.com/klinoklaz/dddos/util"
 )
 
 var clock atomic.Uint32 // reduce sys time queries

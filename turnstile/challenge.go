@@ -17,8 +17,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/klinoklaz/greenhouse/config"
-	"github.com/klinoklaz/greenhouse/util"
+	"github.com/klinoklaz/dddos/config"
+	"github.com/klinoklaz/dddos/util"
 )
 
 //go:embed challenge.html

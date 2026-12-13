@@ -10,11 +10,11 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/klinoklaz/greenhouse/config"
-	"github.com/klinoklaz/greenhouse/logger"
-	"github.com/klinoklaz/greenhouse/server"
-	"github.com/klinoklaz/greenhouse/turnstile"
-	"github.com/klinoklaz/greenhouse/util"
+	"github.com/klinoklaz/dddos/config"
+	"github.com/klinoklaz/dddos/logger"
+	"github.com/klinoklaz/dddos/server"
+	"github.com/klinoklaz/dddos/turnstile"
+	"github.com/klinoklaz/dddos/util"
 )
 
 func main() {
@@ -62,7 +62,7 @@ func main() {
 	defer func() { logger.Get().Sync() }()
 
 	if info, ok := debug.ReadBuildInfo(); ok {
-		logger.Get().Sugar().Infof("Greenhouse %s", info.Main.Version)
+		logger.Get().Sugar().Infof("dddos %s", info.Main.Version)
 	}
 
 	if debugPort > 0 {

@@ -7,8 +7,8 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/klinoklaz/greenhouse/config"
-	"github.com/klinoklaz/greenhouse/util"
+	"github.com/klinoklaz/dddos/config"
+	"github.com/klinoklaz/dddos/util"
 )
 
 var l atomic.Pointer[zap.Logger]

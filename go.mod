@@ -1,4 +1,4 @@
-module github.com/klinoklaz/greenhouse
+module github.com/klinoklaz/dddos
 
 go 1.26
 

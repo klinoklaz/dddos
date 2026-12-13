@@ -7,7 +7,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/klinoklaz/greenhouse/logger"
+	"github.com/klinoklaz/dddos/logger"
 )
 
 func Debug(port int) {
