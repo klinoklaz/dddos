@@ -27,6 +27,17 @@ import (
 	"github.com/klinoklaz/dddos/util"
 )
 
+var invalidHost = util.ShiftBlame(
+	errors.New("invalid request host"), "invalid host")
+
+type rpPanic struct {
+	rcov any
+}
+
+func (r *rpPanic) Error() string {
+	return fmt.Sprintf("reverse proxy panic: %v", r.rcov)
+}
+
 func ListenHTTP(exit <-chan util.Void) {
 	cfg := config.Server()
 	srv := &http.Server{
@@ -81,9 +92,6 @@ func listenUDS(srv *http.Server, sock string) error {
 	return srv.Serve(l)
 }
 
-var invalidHost = util.ShiftBlame(
-	errors.New("invalid request host"), "invalid host")
-
 func handle(w http.ResponseWriter, r *http.Request) {
 	rules := config.Rules()
 	var err error
@@ -137,6 +145,12 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		zap.String("uri", r.RequestURI),
 		zap.String("client",
 			util.GetRealIP(r, config.Server().RealIPHeader)))
+	// close connection after panic
+	if _, ok := errors.AsType[*rpPanic](err); ok {
+		w.Header().Set("Connection", "close")
+		w.WriteHeader(http.StatusBadGateway)
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // directRP bypasses the caching layer
@@ -154,7 +168,7 @@ func handleDirect(w http.ResponseWriter, r *http.Request,
 	if pass {
 		defer func() {
 			if e := recover(); e != nil {
-				err = fmt.Errorf("can't forward request: %v", e)
+				err = &rpPanic{rcov: e}
 			}
 		}()
 		directRP.ServeHTTP(w, r)
@@ -212,17 +226,16 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 			zap.Any("header", r.Header),
 			zap.String("client",
 				util.GetRealIP(r, srv.RealIPHeader)))
-
-		// note this check can modify res header
-		pass, err := turnstile.CheckCookie(w, r)
+		// avoid shadowing the returned err
+		pass, er := turnstile.CheckCookie(w, r)
 		if !pass {
 			cache.Commit(entry, key, false)
-			return errors.Join(err, turnstile.Challenge(w))
+			return errors.Join(er, turnstile.Challenge(w))
 		}
 		defer func() {
 			if e := recover(); e != nil {
+				err = &rpPanic{rcov: e}
 				cache.Commit(entry, key, false)
-				err = fmt.Errorf("can't forward request: %v", e)
 			}
 		}()
 		cw := &cacheWriter{
@@ -230,8 +243,12 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 			e: entry,
 		}
 		cachedRP.ServeHTTP(cw, r)
-		entry.Body = cw.buf.Bytes()
 
+		entry.Body = cw.buf.Bytes()
+		// can be caused by implicit cw.Write?
+		if entry.StatusCode == 0 {
+			entry.StatusCode = http.StatusOK
+		}
 		cache.Commit(entry, key, !cw.filtered && !cw.tooBig)
 		err = cw.err
 		if err != nil {
