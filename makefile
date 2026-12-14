@@ -3,7 +3,7 @@ CF ?= dev.yaml
 .PHONY: run recall release
 
 run:
-# avoid trapping signals in go build tool
+# avoid trapping signals in the `go run` tool
 	@go build .
 	@./dddos -f $(CF)
 
