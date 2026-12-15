@@ -1,0 +1,12 @@
+[Unit]
+Description=Lightweight DDoS defense system
+After=network-online.target nss-lookup.target
+Wants=network-online.target
+
+[Service]
+# Replace this with the actual file locations
+ExecStart=/dummy_path/dddos -f /dummy_path/config.yaml
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

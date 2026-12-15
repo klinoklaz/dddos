@@ -34,10 +34,16 @@ dddos -f config.yaml
 
 To keep it running after logging out from ssh:
 ```sh
-nohup dddos -f config.yaml &
+# If you don't want to bother with systemd:
+# nohup dddos -f config.yaml &
+# Else:
+wget https://github.com/klinoklaz/dddos/blob/main/dddos.service
+vim dddos.service
+sudo mv dddos.service /usr/lib/systemd/system/
+sudo systemctl enable --now dddos.service
 ```
 
-Reload configuration (hot reload):
+Reload configuration (if you didn't use systemd):
 ```sh
 kill -HUP $(pgrep dddos)
 ```
