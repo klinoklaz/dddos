@@ -113,7 +113,7 @@ func (u *urlurl) String() string {
 }
 
 // (implements JSON encoding)
-func (u *urlurl) MarshalText() ([]byte, error) {
+func (u urlurl) MarshalText() ([]byte, error) {
 	if u.Val == nil {
 		return nil, nil
 	}
