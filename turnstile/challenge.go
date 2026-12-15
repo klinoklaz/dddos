@@ -9,7 +9,6 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"sync/atomic"
@@ -130,8 +129,13 @@ func CheckCookie(w http.ResponseWriter, r *http.Request) (
 	if err != nil {
 		return false, nil
 	}
-	ip, _, _ := net.SplitHostPort(util.GetRealIP(
-		r, config.Server().RealIPHeader))
+	ip := ""
+	addr, err := util.GetParsedRealIP(
+		r, config.Server().RealIPHeader)
+	if err == nil {
+		ip = addr.String()
+	}
+	// override ip error
 	err = verify(token.Value, ip, r.Context())
 	if err != nil {
 		return false, util.ShiftBlame(

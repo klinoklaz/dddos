@@ -48,11 +48,16 @@ func GetRealIP(r *http.Request, header string) string {
 
 func GetParsedRealIP(r *http.Request, header string) (
 	netip.Addr, error) {
-	ip, _, err := net.SplitHostPort(GetRealIP(r, header))
+	str := GetRealIP(r, header)
+	ip, err := netip.ParseAddr(str)
+	if err == nil {
+		return ip, nil
+	}
+	str, _, err = net.SplitHostPort(str)
 	if err != nil {
 		return netip.Addr{}, err
 	}
-	return netip.ParseAddr(ip)
+	return netip.ParseAddr(str)
 }
 
 var bUnits = []string{"B", "KB", "MB", "GB", "TB"}
