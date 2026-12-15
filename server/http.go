@@ -108,11 +108,13 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	} else if r.Method != http.MethodGet &&
 		r.Method != http.MethodHead &&
 		r.Method != http.MethodOptions {
+		debug(r, "cache bypass (method)")
 		err = handleDirect(w, r, false)
 	} else if rules.AllowAuth &&
 		(turnstile.Has3rdPartyCookie(r) ||
 			r.Header.Get("Authorization") != "" ||
 			r.URL.User != nil) {
+		debug(r, "cache bypass (auth)")
 		err = handleDirect(w, r,
 			r.Method == http.MethodGet)
 	} else {
@@ -151,6 +153,15 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
 		panic(http.ErrAbortHandler)
 	}
+}
+
+func debug(r *http.Request, msg string) {
+	logger.Get().Debug(msg,
+		zap.String("host", r.Host),
+		zap.String("uri", r.RequestURI),
+		zap.Any("header", r.Header),
+		zap.String("client",
+			util.GetRealIP(r, config.Server().RealIPHeader)))
 }
 
 // directRP bypasses the caching layer
@@ -201,14 +212,13 @@ var cachedRP = httputil.ReverseProxy{
 func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 	key := keygen(r)
 	entry, state := cache.Get(key)
-	srv := config.Server()
 
 	// time.Now() adds noticeable CPU overhead on some platform,
 	// thus the condition is important
 	if state != cache.Ok {
 		ctx, cancel := context.WithDeadlineCause(
 			r.Context(),
-			time.Now().Add(srv.FetchTimeout.Val),
+			time.Now().Add(config.Server().FetchTimeout.Val),
 			errors.New("timeout while fetching upstream"))
 		defer cancel()
 		r = r.WithContext(ctx)
@@ -220,12 +230,7 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 			return fmt.Errorf("incomplete cache entry: %w", err)
 		}
 	case cache.Miss:
-		logger.Get().Debug("http request cache miss",
-			zap.String("host", r.Host),
-			zap.String("uri", r.RequestURI),
-			zap.Any("header", r.Header),
-			zap.String("client",
-				util.GetRealIP(r, srv.RealIPHeader)))
+		debug(r, "cache miss")
 		// avoid shadowing the returned err
 		pass, er := turnstile.CheckCookie(w, r)
 		if !pass {
@@ -284,20 +289,18 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 func keygen(r *http.Request) cache.Hash {
 	rules := config.Rules()
 	h := xxh3.New128()
+	var prefix byte
 	// from MDN docs: ...look for the string Mobi anywhere in
 	// the UA string. If the device is large enough that it's
 	// not marked with Mobi, you should serve your desktop site
-	if rules.CheckMobile &&
-		strings.Contains(r.Header.Get("User-Agent"), "Mobi") {
-		h.Write([]byte{1})
-	} else {
-		h.Write([]byte{0})
+	if rules.CheckMobile && strings.Contains(
+		r.Header.Get("User-Agent"), "Mobi") {
+		prefix |= 1
 	}
 	if r.Method == http.MethodOptions {
-		h.Write([]byte{1})
-	} else {
-		h.Write([]byte{0})
+		prefix |= 1 << 1
 	}
+	h.Write([]byte{prefix})
 	// avoid r.Host because it causes unnecessary cache misses
 	// when same backend has many hostnames
 	t := r.Context().Value(util.VoidVal).(*url.URL)
@@ -308,7 +311,6 @@ func keygen(r *http.Request) cache.Hash {
 	h.WriteString(t.Scheme)
 	h.WriteString(t.Host)
 	r.URL.RawQuery = r.URL.Query().Encode() // sort
-	r.URL.Fragment = ""
 	uri := r.URL.RequestURI()
 	binary.Write(h, order, uint16(len(uri)))
 	h.WriteString(uri)
