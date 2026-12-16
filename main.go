@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"sync"
 	"syscall"
 
 	"go.uber.org/zap"
@@ -19,10 +20,8 @@ import (
 
 func main() {
 	var configFile, target, configDump string
-	var debugPort int
 	flag.StringVar(&configFile, "f", "", "Specify a config file")
 	flag.StringVar(&target, "t", "", "Specify a target url")
-	flag.IntVar(&debugPort, "d", 0, "Expose a debug endpoint for pprof")
 	flag.StringVar(&configDump, "g", "",
 		"Generate or replicate config with specified format (json/yaml)")
 	flag.Parse()
@@ -68,19 +67,19 @@ func main() {
 		logger.Get().Sugar().Infof("dddos %s", info.Main.Version)
 	}
 
-	if debugPort > 0 {
-		go server.Debug(debugPort)
-	}
-
 	shutdown := make(chan os.Signal, 1)
 	exit := make(chan util.Void)
 	signal.Notify(shutdown, syscall.SIGTERM, syscall.SIGINT)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	f := server.NewShutdownFunc(exit, &wg)
+	wg.Go(func() { server.Telemetry(f) })
+	wg.Go(func() { server.ListenHTTP(f) })
 	go func() {
 		sig := <-shutdown
 		logger.Get().Info("shutting down", zap.String("cause", sig.String()))
 		close(exit) // broadcast exit event
 	}()
-	server.ListenHTTP(exit)
 }
 
 func prepare(targetOrFile string, isTarget bool) {

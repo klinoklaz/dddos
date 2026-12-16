@@ -13,7 +13,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 
@@ -38,7 +37,7 @@ func (r *rpPanic) Error() string {
 	return fmt.Sprintf("reverse proxy panic: %v", r.rcov)
 }
 
-func ListenHTTP(exit <-chan util.Void) {
+func ListenHTTP(shutdown shutdownFunc) {
 	cfg := config.Server()
 	srv := &http.Server{
 		Addr:         cfg.ListenAddr,
@@ -47,19 +46,9 @@ func ListenHTTP(exit <-chan util.Void) {
 		ReadTimeout:  cfg.ReadTimeout.Val,
 		WriteTimeout: cfg.WriteTimeout.Val,
 	}
-
+	shutdown(srv)
 	logger.Get().Sugar().
 		Infof("starting http server at %s", srv.Addr)
-
-	var wg sync.WaitGroup
-	wg.Go(func() {
-		<-exit
-		ctx, cancel := context.WithTimeout(
-			context.Background(), 5*time.Second)
-		defer cancel()
-		srv.Shutdown(ctx)
-	})
-	defer wg.Wait()
 
 	var err error
 	// support UDS for nginx setup to reduce loopback overhead

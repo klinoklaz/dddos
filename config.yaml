@@ -7,19 +7,19 @@ cache:
 server:
   # Bind the server to this address, specifying only the
   # port is equivalent to "0.0.0.0:port". You can also
-  # specify a UDS path using "unix:/foo/bar.sock". Isn't
+  # specify a UDS path using "unix:/foo/bar.sock". Not
   # affected by reload
   listen_addr: :3456
   # Max wait time between 2 requests when using keep-alive
-  # connections, values <= 0 are ignored. Isn't affected by
+  # connections, values <= 0 are ignored. Not affected by
   # reload
   idle_timeout: 30s
   # Max time to receive a request, values <= 0 are ignored.
-  # This defends you against slowloris. Isn't affected by
+  # This defends you against slowloris. Not affected by
   # reload
   read_timeout: 30s
   # Max time to send a response, values <= 0 are ignored.
-  # Isn't affected by reload
+  # Not affected by reload
   write_timeout: 30s
   # Cancel request if upstream doesn't respond within this
   # duration, values <= 0 are ignored
@@ -29,6 +29,11 @@ server:
   # can set this to CF-Connecting-IP. Make sure untrusted
   # IPs are deleted if you want to use X-Forwarded-For
   real_ip_header: ""
+  # Exposes an endpoint for telemetry, can not use the same
+  # address as listen_addr. Supports prometheus and pprof
+  # as of v0.1.0. Not affected by reload
+  telemetry: ""
+  telemetry_pprof: false
 log:
   # Log level, e.g. debug, info, warn, error, panic, fatal
   level: info
