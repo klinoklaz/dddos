@@ -1,4 +1,4 @@
-package util
+package misc
 
 import (
 	"github.com/prometheus/client_golang/prometheus"

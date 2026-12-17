@@ -8,7 +8,7 @@ import (
 	"go.uber.org/zap/zapcore"
 
 	"github.com/klinoklaz/dddos/config"
-	"github.com/klinoklaz/dddos/util"
+	"github.com/klinoklaz/dddos/misc"
 )
 
 var (
@@ -80,7 +80,7 @@ func Init() {
 	}
 }
 
-type interceptor util.Void
+type interceptor misc.Void
 
 func (i interceptor) Write(b []byte) (int, error) {
 	if zl := Get(); zl != nil {

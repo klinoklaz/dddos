@@ -22,11 +22,11 @@ import (
 	"github.com/klinoklaz/dddos/cache"
 	"github.com/klinoklaz/dddos/config"
 	"github.com/klinoklaz/dddos/logger"
+	"github.com/klinoklaz/dddos/misc"
 	"github.com/klinoklaz/dddos/turnstile"
-	"github.com/klinoklaz/dddos/util"
 )
 
-var invalidHost = util.ShiftBlame(
+var invalidHost = misc.ShiftBlame(
 	errors.New("invalid request host"), "invalid host")
 
 type rpPanic struct {
@@ -88,7 +88,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	// avoid race condition in hot reload
 	target := rules.GetTarget(r.Host)
 	r = r.WithContext(context.WithValue(
-		r.Context(), util.VoidVal, target))
+		r.Context(), misc.VoidVal, target))
 
 	// don't display challenge for non-get requests
 	if target == nil {
@@ -126,7 +126,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	}
 	// these errors can be triggered in high frequency,
 	// sample them to reduce possibility of a DoS
-	var ne *util.NotMyError
+	var ne *misc.NotMyError
 	logger.Choose(errors.As(err, &ne)).Error(
 		// sample by error type
 		"http request"+ne.MsgSuffix(),
@@ -135,7 +135,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		zap.String("host", r.Host),
 		zap.String("uri", r.RequestURI),
 		zap.String("client",
-			util.GetRealIP(r, config.Server().RealIPHeader)))
+			misc.GetRealIP(r, config.Server().RealIPHeader)))
 	// close connection after panic
 	if _, ok := errors.AsType[*rpPanic](err); ok {
 		w.Header().Set("Connection", "close")
@@ -150,13 +150,13 @@ func debug(r *http.Request, msg string) {
 		zap.String("uri", r.RequestURI),
 		zap.Any("header", r.Header),
 		zap.String("client",
-			util.GetRealIP(r, config.Server().RealIPHeader)))
+			misc.GetRealIP(r, config.Server().RealIPHeader)))
 }
 
 // directRP bypasses the caching layer
 var directRP = httputil.ReverseProxy{
 	Director: func(r *http.Request) {
-		target := r.Context().Value(util.VoidVal).(*url.URL)
+		target := r.Context().Value(misc.VoidVal).(*url.URL)
 		r.URL.Host = target.Host
 		r.URL.Scheme = target.Scheme
 	},
@@ -192,7 +192,7 @@ var cachedRP = httputil.ReverseProxy{
 		if r.Method == http.MethodHead {
 			r.Method = http.MethodGet
 		}
-		target := r.Context().Value(util.VoidVal).(*url.URL)
+		target := r.Context().Value(misc.VoidVal).(*url.URL)
 		r.URL.Host = target.Host
 		r.URL.Scheme = target.Scheme
 	},
@@ -251,7 +251,7 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 		if cw.tooBig {
 			err = errors.Join(err, fmt.Errorf(
 				"response body (%s) exceeds max size, can't be cached",
-				util.ByteSize(len(cw.e.Body))))
+				misc.ByteSize(len(cw.e.Body))))
 		}
 		return err
 	default:
@@ -292,7 +292,7 @@ func keygen(r *http.Request) cache.Hash {
 	h.Write([]byte{prefix})
 	// avoid r.Host because it causes unnecessary cache misses
 	// when same backend has many hostnames
-	t := r.Context().Value(util.VoidVal).(*url.URL)
+	t := r.Context().Value(misc.VoidVal).(*url.URL)
 	// append length to each string to ensure uniqueness
 	order := binary.NativeEndian
 	binary.Write(h, order,

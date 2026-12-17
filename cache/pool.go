@@ -9,7 +9,7 @@ import (
 	"github.com/zeebo/xxh3"
 
 	"github.com/klinoklaz/dddos/config"
-	"github.com/klinoklaz/dddos/util"
+	"github.com/klinoklaz/dddos/misc"
 )
 
 // estimated total size in bytes, protected by dups.mu
@@ -59,7 +59,7 @@ var dups = lookup{
 type store struct {
 	data     map[Hash]*Entry
 	mu       sync.RWMutex
-	sigEvict chan util.Void
+	sigEvict chan misc.Void
 
 	evicted   prometheus.Counter
 	hit, miss prometheus.Counter
@@ -69,19 +69,19 @@ type store struct {
 // locking order is before dups
 var pool = store{
 	data:     make(map[Hash]*Entry),
-	sigEvict: make(chan util.Void, 1),
-	hit: util.PromFac.NewCounter(prometheus.CounterOpts{
-		Namespace: util.MetricNS,
+	sigEvict: make(chan misc.Void, 1),
+	hit: misc.PromFac.NewCounter(prometheus.CounterOpts{
+		Namespace: misc.MetricNS,
 		Name:      "cache_hits_total",
 		Help:      "Total times of cache hit",
 	}),
-	miss: util.PromFac.NewCounter(prometheus.CounterOpts{
-		Namespace: util.MetricNS,
+	miss: misc.PromFac.NewCounter(prometheus.CounterOpts{
+		Namespace: misc.MetricNS,
 		Name:      "cache_misses_total",
 		Help:      "Total times of cache miss",
 	}),
-	evicted: util.PromFac.NewCounter(prometheus.CounterOpts{
-		Namespace: util.MetricNS,
+	evicted: misc.PromFac.NewCounter(prometheus.CounterOpts{
+		Namespace: misc.MetricNS,
 		Name:      "evicted_entries_total",
 		Help:      "Total number of evicted cache entries",
 	}),
@@ -135,14 +135,14 @@ func init() {
 		}
 	}()
 	go advance()
-	util.Observe("cache_pool_size_bytes",
+	misc.Observe("cache_pool_size_bytes",
 		"Estimated cache pool size in bytes",
 		func() float64 {
 			dups.mu.Lock()
 			defer dups.mu.Unlock()
 			return float64(totalSizeEst)
 		})
-	util.Observe("cache_entry_count",
+	misc.Observe("cache_entry_count",
 		"Number of entries currently in the cache pool",
 		func() float64 {
 			pool.mu.RLock()
@@ -236,7 +236,7 @@ func Commit(e *Entry, key Hash, admit bool) {
 		// trigger eviction
 		if config.Cache().Capacity.Lt(totalSizeEst) {
 			select {
-			case pool.sigEvict <- util.VoidVal:
+			case pool.sigEvict <- misc.VoidVal:
 			default:
 			}
 		}

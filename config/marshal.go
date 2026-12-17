@@ -7,7 +7,7 @@ import (
 
 	"github.com/goccy/go-yaml"
 
-	"github.com/klinoklaz/dddos/util"
+	"github.com/klinoklaz/dddos/misc"
 )
 
 type memory int
@@ -18,11 +18,11 @@ func (m *memory) Lt(value int) bool {
 
 // (implements JSON encoding)
 func (m *memory) MarshalText() ([]byte, error) {
-	return []byte(util.ByteSize(int(*m))), nil
+	return []byte(misc.ByteSize(int(*m))), nil
 }
 
 func (m memory) MarshalYAML() ([]byte, error) {
-	return []byte(util.ByteSize(int(m))), nil
+	return []byte(misc.ByteSize(int(m))), nil
 }
 
 func (m *memory) unmarshal(
@@ -31,7 +31,7 @@ func (m *memory) unmarshal(
 	if err := um(data, &s); err != nil {
 		return err
 	}
-	size, err := util.ParseByteSize(s)
+	size, err := misc.ParseByteSize(s)
 	if err == nil {
 		*m = memory(size)
 	}

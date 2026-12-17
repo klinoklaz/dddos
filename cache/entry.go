@@ -11,7 +11,7 @@ import (
 
 	"github.com/zeebo/xxh3"
 
-	"github.com/klinoklaz/dddos/util"
+	"github.com/klinoklaz/dddos/misc"
 )
 
 var clock atomic.Uint32 // reduce sys time queries
@@ -129,7 +129,7 @@ type Entry struct {
 	Header     http.Header
 	StatusCode int
 
-	ready  atomic.Pointer[chan util.Void]
+	ready  atomic.Pointer[chan misc.Void]
 	hit    counter
 	digest Hash // Body hash, for deduplication
 }
@@ -137,7 +137,7 @@ type Entry struct {
 func newEntry() *Entry {
 	e := &Entry{}
 	e.hit.init()
-	ch := make(chan util.Void)
+	ch := make(chan misc.Void)
 	e.ready.Store(&ch)
 	return e
 }

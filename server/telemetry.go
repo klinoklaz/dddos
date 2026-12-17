@@ -13,12 +13,12 @@ import (
 
 	"github.com/klinoklaz/dddos/config"
 	"github.com/klinoklaz/dddos/logger"
-	"github.com/klinoklaz/dddos/util"
+	"github.com/klinoklaz/dddos/misc"
 )
 
 // NewShutdownFunc creates a function that registers a graceful
 // shutdown on http.Server. wg should wait in main function
-func NewShutdownFunc(exit <-chan util.Void,
+func NewShutdownFunc(exit <-chan misc.Void,
 	wg *sync.WaitGroup) func(*http.Server) {
 	return func(srv *http.Server) {
 		wg.Go(func() {
@@ -37,7 +37,7 @@ func Telemetry(shutdown func(*http.Server)) {
 		return
 	}
 
-	util.PromReg.MustRegister(
+	misc.PromReg.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(
 			collectors.ProcessCollectorOpts{}),
@@ -49,7 +49,7 @@ func Telemetry(shutdown func(*http.Server)) {
 	} else {
 		mux = http.NewServeMux()
 	}
-	mux.Handle("/metrics", promhttp.HandlerFor(util.PromReg,
+	mux.Handle("/metrics", promhttp.HandlerFor(misc.PromReg,
 		promhttp.HandlerOpts{
 			CoalesceGather: true,
 			// http.Server's timeout closes connection abruptly

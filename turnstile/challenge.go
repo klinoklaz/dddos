@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/klinoklaz/dddos/config"
-	"github.com/klinoklaz/dddos/util"
+	"github.com/klinoklaz/dddos/misc"
 )
 
 //go:embed challenge.html
@@ -130,7 +130,7 @@ func CheckCookie(w http.ResponseWriter, r *http.Request) (
 		return false, nil
 	}
 	ip := ""
-	addr, err := util.GetParsedRealIP(
+	addr, err := misc.GetParsedRealIP(
 		r, config.Server().RealIPHeader)
 	if err == nil {
 		ip = addr.String()
@@ -138,7 +138,7 @@ func CheckCookie(w http.ResponseWriter, r *http.Request) (
 	// override ip error
 	err = verify(token.Value, ip, r.Context())
 	if err != nil {
-		return false, util.ShiftBlame(
+		return false, misc.ShiftBlame(
 			fmt.Errorf("check turnstile token: %w", err),
 			"token validation failed")
 	}

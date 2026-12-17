@@ -13,9 +13,9 @@ import (
 
 	"github.com/klinoklaz/dddos/config"
 	"github.com/klinoklaz/dddos/logger"
+	"github.com/klinoklaz/dddos/misc"
 	"github.com/klinoklaz/dddos/server"
 	"github.com/klinoklaz/dddos/turnstile"
-	"github.com/klinoklaz/dddos/util"
 )
 
 func main() {
@@ -68,7 +68,7 @@ func main() {
 	}
 
 	shutdown := make(chan os.Signal, 1)
-	exit := make(chan util.Void)
+	exit := make(chan misc.Void)
 	signal.Notify(shutdown, syscall.SIGTERM, syscall.SIGINT)
 	var wg sync.WaitGroup
 	defer wg.Wait()
