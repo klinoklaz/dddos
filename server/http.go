@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -274,10 +275,16 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 	return err
 }
 
+var hashers = sync.Pool{
+	New: func() any { return xxh3.New128() },
+}
+
 // keygen generates cache key from HTTP request info
 func keygen(r *http.Request) cache.Hash {
 	rules := config.Rules()
-	h := xxh3.New128()
+	h := hashers.Get().(*xxh3.Hasher128)
+	h.Reset()
+	defer hashers.Put(h)
 	var prefix byte
 	// from MDN docs: ...look for the string Mobi anywhere in
 	// the UA string. If the device is large enough that it's
