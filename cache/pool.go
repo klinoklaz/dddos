@@ -4,9 +4,8 @@ import (
 	"math/bits"
 	"slices"
 	"sync"
-	"sync/atomic"
-	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/zeebo/xxh3"
 
 	"github.com/klinoklaz/dddos/config"
@@ -58,13 +57,12 @@ var dups = lookup{
 }
 
 type store struct {
-	data      map[Hash]*Entry
-	mu        sync.RWMutex
-	hit, miss atomic.Uint64
-	sigEvict  chan util.Void
+	data     map[Hash]*Entry
+	mu       sync.RWMutex
+	sigEvict chan util.Void
 
-	evictionCnt  uint // number of evicted items
-	evictionCost time.Duration
+	evicted   prometheus.Counter
+	hit, miss prometheus.Counter
 }
 
 // pool is the main cache pool.
@@ -72,6 +70,21 @@ type store struct {
 var pool = store{
 	data:     make(map[Hash]*Entry),
 	sigEvict: make(chan util.Void, 1),
+	hit: util.PromFac.NewCounter(prometheus.CounterOpts{
+		Namespace: util.MetricNS,
+		Name:      "cache_hits_total",
+		Help:      "Total times of cache hit",
+	}),
+	miss: util.PromFac.NewCounter(prometheus.CounterOpts{
+		Namespace: util.MetricNS,
+		Name:      "cache_misses_total",
+		Help:      "Total times of cache miss",
+	}),
+	evicted: util.PromFac.NewCounter(prometheus.CounterOpts{
+		Namespace: util.MetricNS,
+		Name:      "evicted_entries_total",
+		Help:      "Total number of evicted cache entries",
+	}),
 }
 
 func evict() {
@@ -83,15 +96,12 @@ func evict() {
 	// to prevent constant triggering of eviction
 	goal := config.Cache().Capacity * 4 / 5
 
-	t := time.Now()
 	pool.mu.Lock()
 	dups.mu.Lock()
 	defer func() {
-		pool.evictionCost += time.Since(t)
 		pool.mu.Unlock()
 		dups.mu.Unlock()
 	}()
-
 	// the easy way: sort + traverse
 	list := make([]item, 0, len(pool.data))
 	for k, v := range pool.data {
@@ -107,7 +117,7 @@ func evict() {
 		if !goal.Lt(totalSizeEst) {
 			break
 		}
-		pool.evictionCnt++
+		pool.evicted.Inc()
 		// bodies may be shared
 		if dups.delete(i.v) {
 			totalSizeEst -= len(i.v.Body)
@@ -125,6 +135,20 @@ func init() {
 		}
 	}()
 	go advance()
+	util.Observe("cache_pool_size_bytes",
+		"Estimated cache pool size in bytes",
+		func() float64 {
+			dups.mu.Lock()
+			defer dups.mu.Unlock()
+			return float64(totalSizeEst)
+		})
+	util.Observe("cache_entry_count",
+		"Number of entries currently in the cache pool",
+		func() float64 {
+			pool.mu.RLock()
+			defer pool.mu.RUnlock()
+			return float64(len(pool.data))
+		})
 }
 
 const (
@@ -134,7 +158,7 @@ const (
 )
 
 func afterFound(e *Entry) int8 {
-	pool.hit.Add(1)
+	pool.hit.Inc()
 	e.hit.count()
 	if e.admitted() {
 		return Ok
@@ -164,7 +188,7 @@ func Get(key Hash) (e *Entry, state int8) {
 	e = newEntry()
 	pool.data[key] = e
 	pool.mu.Unlock()
-	pool.miss.Add(1)
+	pool.miss.Inc()
 	return e, Miss
 }
 

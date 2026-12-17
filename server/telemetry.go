@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
@@ -17,12 +16,10 @@ import (
 	"github.com/klinoklaz/dddos/util"
 )
 
-type shutdownFunc func(*http.Server)
-
 // NewShutdownFunc creates a function that registers a graceful
 // shutdown on http.Server. wg should wait in main function
 func NewShutdownFunc(exit <-chan util.Void,
-	wg *sync.WaitGroup) shutdownFunc {
+	wg *sync.WaitGroup) func(*http.Server) {
 	return func(srv *http.Server) {
 		wg.Go(func() {
 			<-exit
@@ -34,14 +31,13 @@ func NewShutdownFunc(exit <-chan util.Void,
 	}
 }
 
-func Telemetry(shutdown shutdownFunc) {
+func Telemetry(shutdown func(*http.Server)) {
 	cfg := config.Server()
 	if cfg.Telemetry == "" {
 		return
 	}
 
-	r := prometheus.NewRegistry()
-	r.MustRegister(
+	util.PromReg.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(
 			collectors.ProcessCollectorOpts{}),
@@ -53,7 +49,7 @@ func Telemetry(shutdown shutdownFunc) {
 	} else {
 		mux = http.NewServeMux()
 	}
-	mux.Handle("/metrics", promhttp.HandlerFor(r,
+	mux.Handle("/metrics", promhttp.HandlerFor(util.PromReg,
 		promhttp.HandlerOpts{
 			CoalesceGather: true,
 			// http.Server's timeout closes connection abruptly

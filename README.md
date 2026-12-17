@@ -10,8 +10,12 @@ This program is intended to solve the limitations of cloudflare's DDoS protectio
 - **Multi-Host Routing**: You can configure it to cache multiple websites at once using a map of public URLs to internal URLs, see `rules.targets` option in [config.yaml](./config.yaml).
 - **Cloudflare Turnstile Integration**: [Turnstile challenges](https://developers.cloudflare.com/turnstile/) are displayed only if the visited page is not in cache, reduce the impact on SEO and UX. This is particularly useful against random scans from bots and blocks some injection tools as well, since these tools usually test injection using invalid URL queries.
 
+Other planned features (may be released in somewhere other than github):
+- Programmable interfaces via restful endpoint or lua script.
+- Adaptive rate limiting, currently there is a private branch implemented a modified version of Uber's cinnamon load shedder architecture, but haven't been tested.
+
 ## Usage
-Installation (Go 1.26+):
+Installation (Go 1.26+, no windows support planned):
 ```sh
 go install github.com/klinoklaz/dddos@latest
 ```

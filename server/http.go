@@ -37,7 +37,7 @@ func (r *rpPanic) Error() string {
 	return fmt.Sprintf("reverse proxy panic: %v", r.rcov)
 }
 
-func ListenHTTP(shutdown shutdownFunc) {
+func ListenHTTP(shutdown func(*http.Server)) {
 	cfg := config.Server()
 	srv := &http.Server{
 		Addr:         cfg.ListenAddr,
