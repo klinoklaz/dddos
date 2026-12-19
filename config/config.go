@@ -14,14 +14,13 @@ type cache struct {
 }
 
 type server struct {
-	ListenAddr     string   `json:"listen_addr" yaml:"listen_addr"`
-	IdleTimeout    duration `json:"idle_timeout" yaml:"idle_timeout"`
-	ReadTimeout    duration `json:"read_timeout" yaml:"read_timeout"`
-	WriteTimeout   duration `json:"write_timeout" yaml:"write_timeout"`
-	FetchTimeout   duration `json:"fetch_timeout" yaml:"fetch_timeout"`
-	RealIPHeader   string   `json:"real_ip_header" yaml:"real_ip_header"`
-	Telemetry      string   `json:"telemetry" yaml:"telemetry"`
-	TelemetryPprof bool     `json:"telemetry_pprof" yaml:"telemetry_pprof"`
+	ListenAddr   string   `json:"listen_addr" yaml:"listen_addr"`
+	IdleTimeout  duration `json:"idle_timeout" yaml:"idle_timeout"`
+	ReadTimeout  duration `json:"read_timeout" yaml:"read_timeout"`
+	WriteTimeout duration `json:"write_timeout" yaml:"write_timeout"`
+	FetchTimeout duration `json:"fetch_timeout" yaml:"fetch_timeout"`
+	RealIPHeader string   `json:"real_ip_header" yaml:"real_ip_header"`
+	Telemetry    string   `json:"telemetry" yaml:"telemetry"`
 }
 
 type turnstile struct {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	_ "net/http/pprof"
 	"net/url"
+	"os"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -42,7 +43,7 @@ var (
 		Name:      "upstream_latency_seconds",
 		Help:      "Upstream target response latency in seconds",
 		Buckets:   []float64{0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30},
-
+		// bucket number is logically bound by FetchTimeout
 		NativeHistogramBucketFactor: 1.1,
 	}, []string{"target", "has_error"})
 )
@@ -143,7 +144,8 @@ func Telemetry(shutdown func(*http.Server)) {
 		[]func() ([]string, float64){ifc, ifu})
 
 	var mux *http.ServeMux
-	if cfg.TelemetryPprof {
+	// not a user-facing feature so no config option
+	if os.Getenv("DDDOS_PPROF") == "1" {
 		mux = http.DefaultServeMux
 	} else {
 		mux = http.NewServeMux()

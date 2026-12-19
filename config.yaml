@@ -31,9 +31,9 @@ server:
   real_ip_header: ""
   # Exposes an endpoint for telemetry, can not use the same
   # address as listen_addr. Supports prometheus and pprof
-  # as of v0.1.0. Not affected by reload
+  # as of v0.1.0 (you need to use an environment variable
+  # to enable pprof). Not affected by reload
   telemetry: ""
-  telemetry_pprof: false
 log:
   # Log level, e.g. debug, info, warn, error, panic, fatal
   level: info
