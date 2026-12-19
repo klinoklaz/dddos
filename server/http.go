@@ -230,13 +230,15 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 			return fmt.Errorf("incomplete cache entry: %w", err)
 		}
 	case cache.Miss:
-		debug(r, "cache miss")
-		// don't shadow the returned err
-		pass, er := turnstile.CheckCookie(w, r)
-		if !pass {
-			cache.Commit(entry, key, false)
-			return errors.Join(er, turnstile.Challenge(w))
+		// don't shadow the named return value
+		if pass, err := turnstile.CheckCookie(w, r); !pass {
+			defer cache.Commit(entry, key, false)
+			// write challenge page to entry
+			// so waiters don't get an empty one
+			return errors.Join(err, turnstile.Challenge(
+				&cacheWriter{w: w, e: entry}))
 		}
+		debug(r, "cache miss")
 		w, record := hookStatistic(r, w, "cache miss")
 		defer func() {
 			if e := recover(); e != nil {
@@ -245,10 +247,7 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 			}
 			record(err)
 		}()
-		cw := &cacheWriter{
-			w: w,
-			e: entry,
-		}
+		cw := &cacheWriter{w: w, e: entry}
 		cachedRP.ServeHTTP(cw, r)
 
 		entry.Body = cw.buf.Bytes()
