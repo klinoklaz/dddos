@@ -90,7 +90,8 @@ func hookStatistic(
 		"reason": remark,
 	}
 	fLabels := prometheus.Labels{
-		"target": uLabels["target"],
+		"target":    uLabels["target"],
+		"has_error": "n",
 	}
 	start := time.Now()
 	return &statWriter{w, uLabels}, func(err error) {
@@ -102,7 +103,6 @@ func hookStatistic(
 			} else {
 				// implicit Write()?
 				uLabels["status"] = "200"
-				fLabels["has_error"] = "n"
 			}
 		}
 		upstreamStat.With(uLabels).Inc()
