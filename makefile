@@ -1,11 +1,14 @@
 CF ?= dev.yaml
 
-.PHONY: run recall release
+.PHONY: run docker recall release
 
 run:
 # avoid trapping signals in the `go run` tool
 	@go build .
 	@./dddos -f $(CF)
+
+docker:
+	sudo docker compose up
 
 recall:
 	git tag --delete $(V)

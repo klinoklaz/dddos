@@ -6,3 +6,5 @@ dddos.exe
 *.log
 dev*
 profile*
+prometheus.yaml
+docker-compose.yaml
