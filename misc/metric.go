@@ -12,33 +12,62 @@ var (
 	PromFac = promauto.With(PromReg)
 )
 
-// observer provides a convenient way to observe global variables
-type observer struct {
+// watcher provides a convenient way to monitor global variables
+type watcher struct {
 	*prometheus.Desc
-	get func() float64
+	get  func() float64
+	gets []func() ([]string, float64)
 }
 
 // (implements prometheus.Collector)
-func (o *observer) Describe(ch chan<- *prometheus.Desc) {
-	ch <- o.Desc
+func (w *watcher) Describe(ch chan<- *prometheus.Desc) {
+	ch <- w.Desc
 }
 
 // (implements prometheus.Collector)
-func (o *observer) Collect(ch chan<- prometheus.Metric) {
-	ch <- prometheus.MustNewConstMetric(
-		o.Desc,
-		prometheus.GaugeValue,
-		o.get(),
-	)
+func (w *watcher) Collect(ch chan<- prometheus.Metric) {
+	if w.get != nil {
+		ch <- prometheus.MustNewConstMetric(
+			w.Desc,
+			prometheus.GaugeValue,
+			w.get(),
+		)
+		return
+	}
+	for _, get := range w.gets {
+		labels, value := get()
+		ch <- prometheus.MustNewConstMetric(
+			w.Desc,
+			prometheus.GaugeValue,
+			value,
+			labels...,
+		)
+	}
 }
 
-// Observe registers a prometheus.Gauge metric for get
-func Observe(name, help string, get func() float64) {
-	o := &observer{
+// Watch registers a prometheus.Gauge metric for get
+func Watch(name, help string, get func() float64) {
+	w := &watcher{
 		Desc: prometheus.NewDesc(
 			prometheus.BuildFQName(MetricNS, "", name),
 			help, nil, nil),
 		get: get,
 	}
-	PromReg.MustRegister(o)
+	PromReg.MustRegister(w)
+}
+
+// WatchMulti can be used to monitor multiple global
+// variables as a single labeled gauge metric
+func WatchMulti(
+	name, help string,
+	labels []string,
+	gets []func() ([]string, float64),
+) {
+	w := &watcher{
+		Desc: prometheus.NewDesc(
+			prometheus.BuildFQName(MetricNS, "", name),
+			help, labels, nil),
+		gets: gets,
+	}
+	PromReg.MustRegister(w)
 }

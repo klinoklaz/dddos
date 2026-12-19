@@ -135,14 +135,14 @@ func init() {
 		}
 	}()
 	go advance()
-	misc.Observe("cache_pool_size_bytes",
+	misc.Watch("cache_pool_size_bytes",
 		"Estimated cache pool size in bytes",
 		func() float64 {
 			dups.mu.Lock()
 			defer dups.mu.Unlock()
 			return float64(totalSizeEst)
 		})
-	misc.Observe("cache_entry_count",
+	misc.Watch("cache_entry_count",
 		"Number of entries currently in the cache pool",
 		func() float64 {
 			pool.mu.RLock()

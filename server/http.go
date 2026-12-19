@@ -84,29 +84,28 @@ func listenUDS(srv *http.Server, sock string) error {
 
 func handle(w http.ResponseWriter, r *http.Request) {
 	rules := config.Rules()
-	var err error
 	// save target in context to ensure consistency and
 	// avoid race condition in hot reload
 	target := rules.GetTarget(r.Host)
 	r = r.WithContext(context.WithValue(
 		r.Context(), misc.VoidVal, target))
+	// measure concurrency
+	inflightTotal.Add(1)
+	defer inflightTotal.Add(-1)
 
-	// don't display challenge for non-get requests
+	var err error
 	if target == nil {
 		w.WriteHeader(http.StatusBadRequest)
 		err = invalidHost
 	} else if r.Method != http.MethodGet &&
 		r.Method != http.MethodHead &&
 		r.Method != http.MethodOptions {
-		debug(r, "cache bypass (method)")
 		err = handleDirect(w, r, false)
 	} else if rules.AllowAuth &&
 		(turnstile.Has3rdPartyCookie(r) ||
 			r.Header.Get("Authorization") != "" ||
 			r.URL.User != nil) {
-		debug(r, "cache bypass (auth)")
-		err = handleDirect(w, r,
-			r.Method == http.MethodGet)
+		err = handleDirect(w, r, true)
 	} else {
 		err = handleCached(w, r)
 	}
@@ -163,19 +162,30 @@ var directRP = httputil.ReverseProxy{
 	},
 }
 
-func handleDirect(w http.ResponseWriter, r *http.Request,
-	challenge bool) (err error) {
+func handleDirect(
+	w http.ResponseWriter, r *http.Request, isAuth bool,
+) (err error) {
 	pass, err := turnstile.CheckCookie(w, r)
+	var remark string
+	if isAuth {
+		remark = "cache bypass (auth)"
+	} else {
+		remark = "cache bypass (http method)"
+	}
+	debug(r, remark)
 	if pass {
+		w, record := hookStatistic(r, w, remark)
 		defer func() {
 			if e := recover(); e != nil {
 				err = &rpPanic{rcov: e}
 			}
+			record(err)
 		}()
 		directRP.ServeHTTP(w, r)
 		return err
 	}
-	if !challenge {
+	// don't display challenge for non-get requests
+	if r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusUnauthorized)
 		return err
 	}
@@ -203,8 +213,8 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 	key := keygen(r)
 	entry, state := cache.Get(key)
 
-	// time.Now() adds noticeable CPU overhead on some platform,
-	// thus the condition is important
+	// time.Now() adds noticeable overhead on some platform,
+	// this condition is important
 	if state != cache.Ok {
 		ctx, cancel := context.WithDeadlineCause(
 			r.Context(),
@@ -221,17 +231,19 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 		}
 	case cache.Miss:
 		debug(r, "cache miss")
-		// avoid shadowing the returned err
+		// don't shadow the returned err
 		pass, er := turnstile.CheckCookie(w, r)
 		if !pass {
 			cache.Commit(entry, key, false)
 			return errors.Join(er, turnstile.Challenge(w))
 		}
+		w, record := hookStatistic(r, w, "cache miss")
 		defer func() {
 			if e := recover(); e != nil {
 				err = &rpPanic{rcov: e}
 				cache.Commit(entry, key, false)
 			}
+			record(err)
 		}()
 		cw := &cacheWriter{
 			w: w,
@@ -256,6 +268,8 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 		}
 		return err
 	default:
+		inflightCached.Add(1)
+		defer inflightCached.Add(-1)
 	}
 
 	// serve from cache
@@ -335,6 +349,10 @@ type cacheWriter struct {
 	filtered bool // if status code is not in whitelist
 }
 
+func (cw *cacheWriter) Unwrap() http.ResponseWriter {
+	return cw.w
+}
+
 // (implements http.ResponseWriter)
 func (cw *cacheWriter) Header() http.Header {
 	return cw.w.Header()
@@ -349,7 +367,7 @@ func (cw *cacheWriter) Write(data []byte) (int, error) {
 	// suppress the orginal error to ensure response body can
 	// be fully copied into cache during multiple Write() calls
 	if cw.err == nil {
-		// http package detects HEAD requests for us, so this is ok
+		// http package detects HEAD requests for us, so no more check
 		_, cw.err = cw.w.Write(data)
 	}
 	return len(data), nil
