@@ -6,12 +6,14 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -145,6 +147,9 @@ func handle(w http.ResponseWriter, r *http.Request) {
 }
 
 func debug(r *http.Request, msg string) {
+	if !logger.Get().Core().Enabled(zap.DebugLevel) {
+		return // Debug() call alone eats up to 10% throughput
+	}
 	logger.Get().Debug(msg,
 		zap.String("host", r.Host),
 		zap.String("uri", r.RequestURI),
@@ -172,8 +177,8 @@ func handleDirect(
 	} else {
 		remark = "cache bypass (http method)"
 	}
-	debug(r, remark)
 	if pass {
+		debug(r, remark)
 		w, record := hookStatistic(r, w, remark)
 		defer func() {
 			if e := recover(); e != nil {
@@ -184,6 +189,7 @@ func handleDirect(
 		directRP.ServeHTTP(w, r)
 		return err
 	}
+	debug(r, remark+" blocked by turnstile")
 	// don't display challenge for non-get requests
 	if r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -227,11 +233,12 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 	switch state {
 	case cache.Wait:
 		if err = entry.Wait(r.Context()); err != nil {
-			return fmt.Errorf("incomplete cache entry: %w", err)
+			return err
 		}
 	case cache.Miss:
 		// don't shadow the named return value
 		if pass, err := turnstile.CheckCookie(w, r); !pass {
+			debug(r, "cache miss blocked by turnstile")
 			defer cache.Commit(entry, key, false)
 			// write challenge page to entry
 			// so waiters don't get an empty one
@@ -271,11 +278,11 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 		defer inflightCached.Add(-1)
 	}
 
-	// serve from cache
-	for k := range entry.Header {
-		for _, v := range entry.Header[k] {
-			w.Header().Add(k, v)
-		}
+	// serve from cache, avoid unnecessary chunked transfer
+	maps.Copy(w.Header(), entry.Header)
+	if w.Header().Get("Content-Length") == "" {
+		w.Header().Set("Content-Length",
+			strconv.Itoa(len(entry.Body)))
 	}
 	w.WriteHeader(entry.StatusCode)
 	if r.Method == http.MethodHead { // actually optional
@@ -381,8 +388,9 @@ func (d *cacheWriter) WriteHeader(statusCode int) {
 	}
 	d.e.StatusCode = statusCode
 	d.e.Header = d.w.Header().Clone()
-	d.e.Header.Del("Expires")
 	// didn't use ReverseProxy.ModifyResponse
 	// to filter headers because turnstile cookies bypasses it
 	d.e.Header.Del("Set-Cookie")
+	d.e.Header.Del("Expires")
+	d.e.Header.Del("Cache-Control")
 }

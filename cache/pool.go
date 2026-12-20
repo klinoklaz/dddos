@@ -167,6 +167,9 @@ func afterFound(e *Entry) int8 {
 	}
 }
 
+// Get will coalesce simultaneous cache misses,
+// be sure don't leave e uninitialized if it
+// returns state Miss
 func Get(key Hash) (e *Entry, state int8) {
 	pool.mu.RLock()
 	e = pool.data[key]
