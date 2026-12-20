@@ -8,11 +8,10 @@ This program is intended to solve the limitations of cloudflare's DDoS protectio
 - **LFU Eviction**: The eviction mechanism implements time-decayed access frequency counting using [exponential moving average](https://en.wikipedia.org/wiki/Exponential_smoothing) to ensure recent hot pages stay in cache, and a botnet hitting random URLs can't have much effect.
 - **Hot Reload**: It responds to the standard systemd reload signal `SIGHUP`, and is much safer than nginx etc., if new config contains error it simply logs a warning and doesn't update anything.
 - **Multi-Host Routing**: You can configure it to cache multiple websites at once using a map of public URLs to internal URLs, see `rules.targets` option in [config.yaml](./config.yaml).
+- **Prometheus Telemetry**: Supports standard go runtime / process metrics, and several custom metrics for monitoring cache pool status and upstream health.
 - **Cloudflare Turnstile Integration**: [Turnstile challenges](https://developers.cloudflare.com/turnstile/) are displayed only if the visited page is not in cache, reduce the impact on SEO and UX. This is particularly useful against random scans from bots and blocks some injection tools as well, since these tools usually test injection using invalid URL queries.
 
-Other planned features (may be released in somewhere other than github):
-- Programmable interfaces via restful endpoint or lua script.
-- Adaptive rate limiting, currently there is a private branch implemented a modified version of Uber's cinnamon load shedder architecture, but haven't been tested.
+DeDDoS is designed specificly for the type of DDoS that targets CPU and database bottlenecks, it works well as an emergent solution. If your website doesn't update so often, you can even deploy dddos permanently as a page cache. **Adaptive rate limiting** is also a planned feature, currently I implemented a modified version of Uber's cinnamon load shedder architecture in private branch, but haven't tested it yet.
 
 ## Usage
 Installation (Go 1.26+, no windows support planned):
