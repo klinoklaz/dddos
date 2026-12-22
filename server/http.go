@@ -104,7 +104,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		r.Method != http.MethodOptions {
 		err = handleDirect(w, r, false)
 	} else if rules.AllowAuth &&
-		(turnstile.Has3rdPartyCookie(r) ||
+		(misc.Has3rdPartyCookie(r) ||
 			r.Header.Get("Authorization") != "" ||
 			r.URL.User != nil) {
 		err = handleDirect(w, r, true)
@@ -225,7 +225,7 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 		ctx, cancel := context.WithDeadlineCause(
 			r.Context(),
 			time.Now().Add(config.Server().FetchTimeout.Val),
-			errors.New("timeout while fetching upstream"))
+			errors.New("request (cache miss) timeout"))
 		defer cancel()
 		r = r.WithContext(ctx)
 	}

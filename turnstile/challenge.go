@@ -2,9 +2,7 @@ package turnstile
 
 import (
 	"bytes"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
 	"encoding/binary"
@@ -35,14 +33,10 @@ func init() {
 	secret = make([]byte, 32)
 	rand.Read(secret)
 	// obfuscate cookie names to disrupt finger-printing
-	mac := hmac.New(sha256.New, secret)
-	mac.Write([]byte("gh_cf_turnstile_tk"))
-	b := mac.Sum(nil)
-	tokenName = base64.URLEncoding.EncodeToString(b)[:16]
-	mac.Reset()
-	mac.Write([]byte("gh_challenge_free_session"))
-	b = mac.Sum(nil)
-	sessionName = base64.URLEncoding.EncodeToString(b)[:16]
+	tokenName =
+		misc.ObfuscateCookieName("dddos_cf_turnstile_tk")
+	sessionName =
+		misc.ObfuscateCookieName("dddos_challenge_free_session")
 }
 
 func Init() {
@@ -74,9 +68,7 @@ func newSessionCookie() string {
 	binary.Encode(val[:8], binary.BigEndian, time.Now().Unix())
 	id := uuid.New()
 	copy(val[8:24], id[:])
-	mac := hmac.New(sha256.New, secret)
-	mac.Write(val[:24])
-	mac.Sum(val[:24])
+	misc.SignHMAC(val[:24], val[:24])
 	return base64.StdEncoding.EncodeToString(val[:])
 }
 
@@ -93,21 +85,7 @@ func checkSessionCookie(val string, ttl time.Duration) bool {
 	if time.Since(time.Unix(ts, 0)) > ttl {
 		return false // expired
 	}
-	mac := hmac.New(sha256.New, secret)
-	mac.Write(buf[:24])
-	if !hmac.Equal(mac.Sum(nil), buf[24:]) {
-		return false // invalid signature
-	}
-	return true
-}
-
-func Has3rdPartyCookie(r *http.Request) bool {
-	for _, c := range r.Cookies() {
-		if c.Name != sessionName && c.Name != tokenName {
-			return true
-		}
-	}
-	return false
+	return misc.VerifyHMAC(buf[:24], buf[24:])
 }
 
 // CheckCookie validates session cookie and turnstile token,
