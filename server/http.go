@@ -236,17 +236,20 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 			return err
 		}
 	case cache.Miss:
+		cw := &cacheWriter{w: w, e: entry}
 		// don't shadow the named return value
 		if pass, err := turnstile.CheckCookie(w, r); !pass {
-			debug(r, "cache miss blocked by turnstile")
-			defer cache.Commit(entry, key, false)
 			// write challenge page to entry
-			// so waiters don't get an empty one
-			return errors.Join(err, turnstile.Challenge(
-				&cacheWriter{w: w, e: entry}))
+			// so waiters don't get empty resp
+			err = errors.Join(err, turnstile.Challenge(cw))
+			debug(r, "cache miss blocked by turnstile")
+			entry.Body = cw.buf.Bytes()
+			cache.Commit(entry, key, false)
+			return err
 		}
+
 		debug(r, "cache miss")
-		w, record := hookStatistic(r, w, "cache miss")
+		w, record := hookStatistic(r, cw, "cache miss")
 		defer func() {
 			if e := recover(); e != nil {
 				err = &rpPanic{rcov: e}
@@ -254,8 +257,7 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 			}
 			record(err)
 		}()
-		cw := &cacheWriter{w: w, e: entry}
-		cachedRP.ServeHTTP(cw, r)
+		cachedRP.ServeHTTP(w, r)
 
 		entry.Body = cw.buf.Bytes()
 		// can be caused by implicit cw.Write?
@@ -278,6 +280,11 @@ func handleCached(w http.ResponseWriter, r *http.Request) (err error) {
 		defer inflightCached.Add(-1)
 	}
 
+	intact, err := turnstile.IsIntact(w, r)
+	if !intact {
+		debug(r, "possible broken cached page")
+		return err
+	}
 	// serve from cache, avoid unnecessary chunked transfer
 	maps.Copy(w.Header(), entry.Header)
 	if w.Header().Get("Content-Length") == "" {

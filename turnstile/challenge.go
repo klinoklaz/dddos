@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -27,12 +28,29 @@ var (
 	secret      []byte
 	tokenName   string
 	sessionName string
+
+	hasUnsolvedNm string
+	hasUnsolved   string
+	hasNoUnsolved string
 )
 
 func init() {
 	secret = make([]byte, 32)
 	rand.Read(secret)
-	// obfuscate cookie names to disrupt finger-printing
+	hasUnsolvedNm = misc.ObfuscateCookieName("dddos_has_uslv")
+	c := &http.Cookie{
+		Path: "/",
+		Name: hasUnsolvedNm,
+	}
+	// consider this senario: an html page survives a cache
+	// eviction while its associating css resources didn't,
+	// then visitors may see broken page if challenge is enabled.
+	// to mitigate this, we use a cookie to ensure that if one
+	// sub-resource is blocked, the visitor must do a challenge
+	// after refreshing. not a perfect UX tho
+	hasUnsolved = c.String()
+	c.MaxAge = -1
+	hasNoUnsolved = c.String()
 	tokenName =
 		misc.ObfuscateCookieName("dddos_cf_turnstile_tk")
 	sessionName =
@@ -54,7 +72,8 @@ func Init() {
 }
 
 func Challenge(w http.ResponseWriter) error {
-	w.Header().Add("Content-Type", "text/html")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Add("Set-Cookie", hasUnsolved)
 	w.WriteHeader(http.StatusUnauthorized)
 	_, err := w.Write(*page.Load())
 	if err != nil {
@@ -88,10 +107,35 @@ func checkSessionCookie(val string, ttl time.Duration) bool {
 	return misc.VerifyHMAC(buf[:24], buf[24:])
 }
 
+// IsIntact checks if any associating (sub-) resource of
+// a cached page is blocked by turnstile
+func IsIntact(w http.ResponseWriter, r *http.Request) (
+	intact bool, err error,
+) {
+	if !config.Turnstile().Enabled() ||
+		r.Method != http.MethodGet {
+		return true, nil
+	}
+	if _, err = r.Cookie(hasUnsolvedNm); err == nil {
+		if pass, err := CheckCookie(w, r); !pass {
+			return false, errors.Join(err, Challenge(w))
+		}
+		// possible edge case (very unlikely tho):
+		// 1. sub-resource 401
+		// 2. refresh
+		// 3. finish challenge
+		// 4. another 401 in step 1 arrives late
+		// 5. hasUnsolved re-added
+		w.Header().Add("Set-Cookie", hasNoUnsolved)
+	}
+	return true, nil
+}
+
 // CheckCookie validates session cookie and turnstile token,
 // it returns error only when token verification fails
 func CheckCookie(w http.ResponseWriter, r *http.Request) (
-	pass bool, err error) {
+	pass bool, err error,
+) {
 	cfg := config.Turnstile()
 	if !cfg.Enabled() {
 		return true, nil
@@ -131,6 +175,7 @@ func CheckCookie(w http.ResponseWriter, r *http.Request) (
 		Value:  newSessionCookie(),
 		MaxAge: int(cfg.SessionTTL.Val.Seconds()),
 	}
+	w.Header().Add("Set-Cookie", hasNoUnsolved)
 	w.Header().Add("Set-Cookie", token.String())
 	w.Header().Add("Set-Cookie", session.String())
 	return true, nil

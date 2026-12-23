@@ -52,6 +52,8 @@ func Has3rdPartyCookie(r *http.Request) bool {
 	return false
 }
 
+// ObfuscateCookieName is used to disrupt finger-printing
+// (not concurrent safe)
 func ObfuscateCookieName(name string) string {
 	mac := hashers.Get().(hash.Hash)
 	defer hashers.Put(mac)
