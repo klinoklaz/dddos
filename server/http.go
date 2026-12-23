@@ -161,6 +161,7 @@ func debug(r *http.Request, msg string) {
 // directRP bypasses the caching layer
 var directRP = httputil.ReverseProxy{
 	Director: func(r *http.Request) {
+		misc.ClearInternalCookie(r)
 		target := r.Context().Value(misc.VoidVal).(*url.URL)
 		r.URL.Host = target.Host
 		r.URL.Scheme = target.Scheme

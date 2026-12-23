@@ -52,6 +52,16 @@ func Has3rdPartyCookie(r *http.Request) bool {
 	return false
 }
 
+func ClearInternalCookie(r *http.Request) {
+	cookies := r.Cookies()
+	r.Header.Del("Cookie")
+	for _, c := range cookies {
+		if !slices.Contains(knownNames, c.Name) {
+			r.AddCookie(c)
+		}
+	}
+}
+
 // ObfuscateCookieName is used to disrupt finger-printing
 // (not concurrent safe)
 func ObfuscateCookieName(name string) string {
