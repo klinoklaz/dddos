@@ -64,7 +64,7 @@ func Init() {
 		// file checked during config init
 		content, _ = os.ReadFile(t.ChallengePage)
 	}
-	content = bytes.Replace(htmlTpl,
+	content = bytes.Replace(content,
 		[]byte("__SITE_KEY__"), []byte(t.SiteKey), 1)
 	content = bytes.Replace(content,
 		[]byte("__TOKEN_NAME__"), []byte(tokenName), 1)
