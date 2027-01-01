@@ -1,127 +1,89 @@
 cache:
-  # Max cache size, values <= 0 are ignored
+  # Max cache size, any value <= 0 is ignored
   capacity: 300.00MB
-  # Max size of a single cacheable response body, default
-  # is 75% capacity if left unset or set as <= 0
+  # Max size of a single cacheable response body, default is 75% capacity if
+  # left unset or set as <= 0
   max_body: 225.00MB
-  # Maximum lifetime of cache entry, <= 0 means no limit
+  # Max lifetime of cache entry, <= 0 means no limit
   expire: 0s
-  # Useful when critical page assets are pseudo-static,
-  # otherwise caching static assets is not recommended in
-  # the first place. If html & non-html both sit in cache,
-  # non-html assets can be evicted before a page itself,
-  # and visitors will temporarily see a broken page. This
-  # option prevents assets being evicted before html
+  # Useful when critical page assets are pseudo-static, otherwise caching static
+  # files is not recommended in the first place. If html & non-html both sit in
+  # cache, non-html assets can be evicted before a page itself, which causes the
+  # next visitor to temporarily see a broken page. This option adjusts eviction
+  # order to protect non-html assets
   pin_non_html: false
 server:
-  # Bind the server to this address, specifying only the
-  # port is equivalent to "0.0.0.0:port". You can also
-  # specify a UDS path like "unix:/foo/bar.sock". Not
-  # affected by reload
-  listen_addr: :3456
-  # Max wait time between 2 requests when using keep-alive
-  # connections, values <= 0 are ignored. Not affected by
-  # reload
-  idle_timeout: 30s
-  # Max time to receive a request, values <= 0 are ignored.
-  # This defends you against slowloris. Not affected by
-  # reload
-  read_timeout: 30s
-  # Max time to send a response, values <= 0 are ignored.
+  # Bind the server to this address, specifying only the port is equivalent to
+  # "0.0.0.0:port". You can also specify a UDS path like "unix:/foo/bar.sock".
   # Not affected by reload
+  listen_addr: :3456
+  # Max wait time between 2 requests when using keep-alive connections, any
+  # value <= 0 is ignored. Not affected by reload
+  idle_timeout: 30s
+  # Max time to receive a request, any value <= 0 is ignored. This defends you
+  # against slowloris. Not affected by reload
+  read_timeout: 30s
+  # Max time to send a response, any value <= 0 is ignored. Not affected by
+  # reload
   write_timeout: 30s
-  # Cancel request if upstream doesn't respond within this
-  # duration, values <= 0 are ignored
+  # Cancel request if upstream doesn't respond within this duration, any value
+  # <= 0 is ignored
   fetch_timeout: 30s
-  # Set a trusted "forwarded for" header to prevent IP
-  # spoofing, e.g. if your server is behind cloudflare, you
-  # can set this to CF-Connecting-IP. Make sure untrusted
-  # IPs are deleted if you want to use X-Forwarded-For
+  # Set a trusted "forwarded for" header to prevent IP spoofing, e.g. if your
+  # server is behind cloudflare, you can set this to CF-Connecting-IP. Make sure
+  # untrusted IPs are deleted if you want to use X-Forwarded-For
   real_ip_header: ""
-  # Exposes an endpoint for telemetry, can not use the same
-  # address as listen_addr. Supports prometheus and pprof
-  # as of v0.1.0 (you need to use an environment variable
-  # to enable pprof). Not affected by reload
+  # Exposes an endpoint for telemetry, can not use the same address as
+  # listen_addr. Supports prometheus and pprof as of v0.1.0 (you need to use an
+  # environment variable to enable pprof). Not affected by reload
   telemetry: ""
 log:
   # Log level, e.g. debug, info, warn, error, panic, fatal
   level: info
-  # Deduplicate potentially high frequency errors. Will log
-  # 1 entry per second per error type no matter how many
-  # times the same error is repeated
+  # Deduplicate potentially high frequency errors. Will log 1 entry per second
+  # per error type no matter how many times the same error is repeated
   sampling: false
   # Format log entries as JSON
   use_json: false
   # Log output destination
   location: stderr
 rules:
-  # Map of [request host => upstream target], request host
-  # is the string in Host header of requests, and upstream
-  # target should be an URL. Use this if you want to cache
-  # multiple websites. This field is ignored if target is
-  # set
+  # Map of [request host => upstream target], request host is the string in Host
+  # header of requests, and upstream target should be an URL. Use this if you
+  # want to cache multiple websites. This field is ignored if target is set
   targets: {}
-  # Set this if you don't need to cache multiple websites.
-  # Target URLs don't support complex rewriting, i.e. path,
-  # queries, userinfo etc. are ignored
+  # Set this if you don't need to cache multiple websites. Target URLs don't
+  # support complex rewriting, i.e. path, queries, userinfo etc. are ignored
   target: ""
-  # List of HTTP status codes that are cacheable. Use the
-  # empty array [] to cache any response, by default it
-  # whitelists 200 status code if left unset
+  # List of HTTP status codes that are cacheable. Use the empty array [] to
+  # cache any response, by default it whitelists 200 status code if left unset
   status_filter:
     - 200
-  # Response will change along with these request headers.
-  # e.g. adding "Origin" to prevent CORS error, or adding
-  # "Accept-Language" to avoid breaking i18n
+  # Response will change along with these request headers. e.g. adding "Origin"
+  # to prevent CORS error, or adding "Accept-Language" to avoid breaking i18n
   vary_headers: []
-  # Whether to bypass caching if the request is auth
-  # related. The server detects common auth info such as
-  # cookie and auth headers. When set to false, auth
-  # headers are stripped from request to prevent sensitive
-  # or privileged content being cached
+  # Whether to bypass caching if the request is auth related. The server detects
+  # common auth info such as cookie and auth headers. When set to false, auth
+  # headers are stripped from request to prevent sensitive or privileged content
+  # being cached
   allow_auth: false
-  # Whether to detect mobile UA and cache the responses
-  # separately (don't add "User-Agent" to vary_headers)
+  # Whether to detect mobile UA and cache the responses separately (don't add
+  # "User-Agent" to vary_headers)
   check_mobile: false
-rate:
-  # Monitor each IP for a certain period, if abusive
-  # behavior is detected, requests from the IP will be
-  # penalized with lower priority, i.e. having higher
-  # chance to be rejected. Setting any of the sub-fields
-  # below as <= 0 disables the monitor
-  abuse_monitor:
-    # Refresh tracking data for each IP at this interval
-    time_window: 10s
-    # How long should abuse penalty last
-    penalty: 5m0s
-    # 10MB is enough to store tracking data for 100k+ IPs
-    capacity: 10.00MB
-    # When total duration of requests from one IP exceeds
-    # (time_window * threshold) in a time_window, this IP
-    # is deemed as abusive. Note this means the abuse
-    # detection mechanism doesn't work well for I/O-bound
-    # workloads
-    threshold: 0.8
-  # Allow short bursts before rate limting kicks in
-  max_burst: 10s
-  # This affects the accuracy of overload detection, you
-  # need to have at least 250 requests in this interval, or
-  # at least 300 in average. Values <= 0 are ignored
-  sampler_cycle: 4s
 turnstile:
   # Your cloudflare turnstile site key and secret key
   site_key: ""
   secret_key: ""
-  # Visitors are spared from another challenge for this
-  # duration after completing one. Values <= 0 are ignored
+  # Visitors are spared from another challenge for this duration after
+  # completing one. Any value <= 0 is ignored
   session_ttl: 30m0s
-  # Path to an html file of a custom challenge page. You
-  # need to pass the turnstile token back as a cookie, and
-  # set the cookie name as __TOKEN_NAME__. You can either
-  # reference your site_key config using __SITE_KEY__ or
-  # embed site key directly in the file
+  # Path to an html file of a custom challenge page. You need to pass the
+  # turnstile token back as a cookie, and set the cookie name as __TOKEN_NAME__.
+  # You can either reference your site_key config using __SITE_KEY__ or embed
+  # site key directly in the file
   challenge_page: ""
-# Automatically generated, modifying it after program start
-# will cause dddos to lose track of all existing verified
-# turnstile sessions when restarted
+# Automatically generated, modifying it after program start will cause dddos to
+# lose track of all existing verified turnstile sessions when restarted. If you
+# are to deploy multiple dddos instances behind a load-balancer, make sure to
+# copy this field so verifications will be consistent across all instances
 secret: ""

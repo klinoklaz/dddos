@@ -1,17 +1,30 @@
 # DeDDoS
 A lightweight cache proxy designed to withstand DDoS. Useful for blogs, wikis, small news sites and other low budget content websites.
 
-This program is intended to solve the limitations of cloudflare's DDoS protection, e.g., caching rules are hard to configure, can't selectively turn off under-attack mode (impacts SEO), and attack traffic sometimes leaks through anyway. DeDDoS should provide a simpler solution to heavy traffic for small websites and gives you more control.
+## What's It For
+DeDDoS (`dddos` hereafter) is designed specificly for the type of DDoS that targets CPU or database bottlenecks, and works best as an emergent solution, you can permanently deploy it as well if your site doesn't need frequent updating. It also defends against mass scraping from annoying AI training bots, however this tool doesn't focus on identifying and filtering unwanted traffic.
 
-## Features
-- **In-Memory Cache**: It doesn't require third-party dependencies like redis or memcached, unleashes the full speed of local memory accessing.
-- **LFU Eviction**: The eviction mechanism implements time-decayed access frequency counting using [exponential moving average](https://en.wikipedia.org/wiki/Exponential_smoothing) to ensure recent hot pages stay in cache, and a botnet hitting random URLs can't have much effect.
-- **Hot Reload**: It responds to the standard systemd reload signal `SIGHUP`, and is much safer than nginx etc., if new config contains error it simply logs a warning and doesn't update anything.
-- **Multi-Host Routing**: You can configure it to cache multiple websites at once using a map of public URLs to internal URLs, see `rules.targets` option in [config.yaml](./config.yaml).
-- **Prometheus Telemetry**: Supports standard go runtime / process metrics, and several custom metrics for monitoring cache pool status and upstream health.
-- **Cloudflare Turnstile Integration**: [Turnstile challenges](https://developers.cloudflare.com/turnstile/) are displayed only if the visited page is not in cache, reduce the impact on SEO and UX. This is particularly useful against random scans from bots and blocks some injection tools as well, since these tools usually test injection using invalid URL queries.
+Websites who prioritize usability over fighting bots, or just don't mind being scraped (e.g. you're hosting political propaganda) will benefit most from using `dddos`, it improves the biggest limitation of proof-of-work challenges that you have to either sacrifice UX/SEO or dig into complex filter tuning, by combining PoW challenge with caching. The tradeoff is keeping the cache constantly up-to-date will need an API.
 
-DeDDoS is designed specificly for the type of DDoS that targets CPU and database bottlenecks, it works well as an emergent solution. If your website doesn't update so often, you can even deploy dddos permanently as a page cache. **Adaptive rate limiting** is also a planned feature, currently I implemented a modified version of Uber's cinnamon load shedder architecture in private branch, but haven't tested it yet.
+## What It Does
+`dddos` caches your webpages in memory for a specified period of time and only displays PoW challenges when the visited page is not in cache, drastically reduce user friction. It doesn't come with a PoW component bundled in though, the challenge generation currently relies on Cloudflare. If you don't provide Cloudflare keys then it's just an LFU cache.
+
+The caching layer implements time-decayed LFU eviction using [exponential moving average](https://en.wikipedia.org/wiki/Exponential_smoothing) to ensure recent hot pages stay in cache, and a botnet hitting random URLs can't have much effect. There's also an adaptive rate limiting feature under developing, the goal is to trigger challenges only on overload & cache miss, making the defense system mostly invisible to visitors.
+
+A list of features & planned features:
+- [x] in-memory cache, no third-party dependency
+- [x] LFU eviction and optional expiry setting
+- [x] deduplicate cache entry when different webpages have exactly same content
+- [x] hot reload, much safer than nginx etc. because it doesn't crash if new configuration contains error
+- [x] cache multiple websites at once, see `rules.targets` option in [`config.yaml`](./config.yaml)
+- [x] [cloudflare turnstile](https://developers.cloudflare.com/turnstile/) integration
+- [x] prometheus telemetry
+- [x] supports distributed deployment, see the `secret` field in `config.yaml`
+- [ ] adaptive rate limiting, currently I'm experimenting with a modified version of [Uber's cinnamon load shedder](https://www.uber.com/us/en/blog/cinnamon-using-century-old-tech-to-build-a-mean-load-shedder/) architecture in private branch, this feature probably won't be released on github
+- [ ] compatibility with self-hosted PoW challenges (e.g. [Anubis](https://github.com/techaroHQ/anubis))
+- [ ] APIs to customize cache-bypass routing rules
+- [ ] APIs to inspect and manipulate cache entries directly
+- [ ] (undecided) passing challenge tokens using `Proxy-Authorization` header or url query since many people dislike cookies
 
 ## Usage
 Installation (Go 1.26+, no windows support planned):
@@ -54,7 +67,7 @@ kill -HUP $(pgrep dddos)
 ## Example With Nginx
 A standalone cache proxy setup has some limitations:
 
-- Your contents may be updated at any time, but the cache won't change automatically.
+- Your contents may be updated at any time, but the cache may not reflect your changes right away.
 - The proxy can't distinguish between pseudo-static contents (usually html, js, css) and static assets (jpg, zip), and caching static assets brings little performance boost while consuming large amounts of memory.
 
 So you may prefer to use it alongside other reverse proxy services to enable you to switch between cached and realtime content, or route some requests to filesystem. Below is an example setup with nginx:
@@ -96,3 +109,9 @@ server {
     }
 }
 ```
+
+## Go Code Style
+* Max line length is 80 characters. Example formatter command: `golines -w --max-len=80 --shorten-comments <file>`
+* Keep identifier names within 1~4 words, prefer descriptive comments over verbose identifiers
+* Reduce deep nesting and be aware of the balance of code blocks
+* Expand complex expressions, don't cram large expressions in one line; don't put long assignments after `if`/`for`
