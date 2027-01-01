@@ -9,29 +9,31 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 )
 
 var (
-	secret     []byte
+	secret     atomic.Pointer[[]byte]
 	knownNames []string
 )
 
 var hashers = sync.Pool{
 	New: func() any {
-		return hmac.New(sha256.New, secret)
+		return hmac.New(sha256.New, *secret.Load())
 	},
 }
 
 func InitSecret(str *string) {
-	secret, err := base64.StdEncoding.DecodeString(*str)
-	// don't generate new secret everytime,
-	// so issued cookies stay valid after program restart
-	if err == nil && len(secret) == 32 {
+	scr, err := base64.StdEncoding.DecodeString(*str)
+	defer secret.Store(&scr)
+	// don't generate new secret everytime, so previously
+	// issued signatures stay valid after program restart
+	if err == nil && len(scr) == 32 {
 		return
 	}
-	secret = make([]byte, 32)
-	rand.Read(secret)
-	*str = base64.StdEncoding.EncodeToString(secret)
+	scr = make([]byte, 32)
+	rand.Read(scr)
+	*str = base64.StdEncoding.EncodeToString(scr)
 }
 
 // SignHMAC uses sha256 so the result sum is 32-byte

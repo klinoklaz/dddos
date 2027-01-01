@@ -2,7 +2,6 @@ package turnstile
 
 import (
 	"bytes"
-	"crypto/rand"
 	_ "embed"
 	"encoding/base64"
 	"encoding/binary"
@@ -25,7 +24,6 @@ var htmlTpl []byte
 var (
 	page atomic.Pointer[[]byte] // stores the challenge page
 
-	secret      []byte
 	tokenName   string
 	sessionName string
 
@@ -34,9 +32,7 @@ var (
 	hasNoUnsolved string
 )
 
-func init() {
-	secret = make([]byte, 32)
-	rand.Read(secret)
+func Init() {
 	hasUnsolvedNm = misc.ObfuscateCookieName("dddos_has_uslv")
 	c := &http.Cookie{
 		Path: "/",
@@ -55,19 +51,17 @@ func init() {
 		misc.ObfuscateCookieName("dddos_cf_turnstile_tk")
 	sessionName =
 		misc.ObfuscateCookieName("dddos_challenge_free_session")
-}
 
-func Init() {
 	t := config.Turnstile()
 	content := htmlTpl
 	if t.ChallengePage != "" {
 		// file checked during config init
 		content, _ = os.ReadFile(t.ChallengePage)
 	}
-	content = bytes.Replace(content,
-		[]byte("__SITE_KEY__"), []byte(t.SiteKey), 1)
-	content = bytes.Replace(content,
-		[]byte("__TOKEN_NAME__"), []byte(tokenName), 1)
+	content = bytes.Replace(
+		content, []byte("__SITE_KEY__"), []byte(t.SiteKey), 1)
+	content = bytes.Replace(
+		content, []byte("__TOKEN_NAME__"), []byte(tokenName), 1)
 	page.Store(&content)
 }
 
